@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>body { margin: 0; font: 12px system-ui, sans-serif; color: #64748b; background: transparent; }</style>
+</head>
+<body>
+  <span id="status" role="status" aria-live="polite">Speech output ready.</span>
+  <script>
+    const statusNode = document.getElementById('status');
+    let lastEventId = null;
+
+    function applyEvent(args) {
+      if (!args || args.event_id === lastEventId) return;
+      lastEventId = args.event_id;
+      const engine = window.speechSynthesis;
+      if (!engine) {
+        statusNode.textContent = 'Speech synthesis is not available in this browser.';
+        return;
+      }
+      switch (args.action) {
+        case 'speak': {
+          engine.cancel();
+          const utterance = new SpeechSynthesisUtterance(args.text || '');
+          utterance.lang = args.language || 'en-IN';
+          utterance.rate = Number(args.rate || 0.95);
+          utterance.onstart = () => { statusNode.textContent = 'Speaking response.'; };
+          utterance.onend = () => { statusNode.textContent = 'Speech complete.'; };
+          utterance.onerror = () => { statusNode.textContent = 'Speech output failed. Use Hear response to retry.'; };
+          engine.speak(utterance);
+          statusNode.textContent = 'Sending response to browser speech output.';
+          break;
+        }
+        case 'pause':
+          engine.pause();
+          statusNode.textContent = 'Speech paused.';
+          break;
+        case 'resume':
+          engine.resume();
+          statusNode.textContent = 'Speech resumed.';
+          break;
+        case 'stop':
+          engine.cancel();
+          statusNode.textContent = 'Speech stopped.';
+          break;
+        default:
+          statusNode.textContent = 'Speech output ready.';
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (data && data.type === 'streamlit:render') applyEvent(data.args || {});
+    });
+    window.parent.postMessage({
+      isStreamlitMessage: true,
+      type: 'streamlit:componentReady',
+      apiVersion: 1
+    }, '*');
+    window.parent.postMessage({
+      isStreamlitMessage: true,
+      type: 'streamlit:setFrameHeight',
+      height: 22
+    }, '*');
+  </script>
+</body>
+</html>
